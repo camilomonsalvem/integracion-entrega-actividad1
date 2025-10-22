@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mis Notas</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+        }
+
+        h1 {
+            color: white;
+            text-align: center;
+            margin-bottom: 30px;
+            font-size: 2.5em;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.2);
+        }
+
+        .nueva-nota {
+            background: white;
+            padding: 25px;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            margin-bottom: 30px;
+        }
+
+        .nueva-nota h2 {
+            color: #667eea;
+            margin-bottom: 15px;
+        }
+
+        input, textarea {
+            width: 100%;
+            padding: 12px;
+            margin-bottom: 15px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 16px;
+            transition: border-color 0.3s;
+        }
+
+        input:focus, textarea:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        textarea {
+            resize: vertical;
+            min-height: 100px;
+            font-family: inherit;
+        }
+
+        button {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 12px 30px;
+            border-radius: 8px;
+            font-size: 16px;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+            font-weight: bold;
+        }
+
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        button:active {
+            transform: translateY(0);
+        }
+
+        .botones-formulario {
+            display: flex;
+            gap: 10px;
+        }
+
+        .btn-cancelar {
+            background: #95a5a6;
+        }
+
+        .btn-cancelar:hover {
+            background: #7f8c8d;
+            box-shadow: 0 5px 15px rgba(149, 165, 166, 0.4);
+        }
+
+        .notas-lista {
+            display: grid;
+            gap: 20px;
+        }
+
+        .nota-card {
+            background: white;
+            padding: 20px;
+            border-radius: 15px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        .nota-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 25px rgba(0,0,0,0.15);
+        }
+
+        .nota-card h3 {
+            color: #667eea;
+            margin-bottom: 10px;
+            font-size: 1.3em;
+        }
+
+        .nota-card p {
+            color: #555;
+            line-height: 1.6;
+            margin-bottom: 15px;
+        }
+
+        .botones-nota {
+            display: flex;
+            gap: 10px;
+        }
+
+        .btn-editar {
+            background: #f39c12;
+            padding: 8px 20px;
+            font-size: 14px;
+        }
+
+        .btn-editar:hover {
+            background: #e67e22;
+            box-shadow: 0 5px 15px rgba(243, 156, 18, 0.4);
+        }
+
+        .btn-eliminar {
+            background: #e74c3c;
+            padding: 8px 20px;
+            font-size: 14px;
+        }
+
+        .btn-eliminar:hover {
+            background: #c0392b;
+            box-shadow: 0 5px 15px rgba(231, 76, 60, 0.4);
+        }
+
+        .mensaje-vacio {
+            text-align: center;
+            color: white;
+            font-size: 1.2em;
+            margin-top: 50px;
+            opacity: 0.8;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>📝 Mis Notas</h1>
+
+        <div class="nueva-nota">
+            <h2 id="formulario-titulo">Nueva Nota</h2>
+            <input type="hidden" id="notaId" value="">
+            <input type="text" id="titulo" placeholder="Título de la nota">
+            <textarea id="contenido" placeholder="Escribe tu nota aquí..."></textarea>
+            <div class="botones-formulario">
+                <button id="btnGuardar" onclick="guardarNota()">Agregar Nota</button>
+                <button id="btnCancelar" class="btn-cancelar" onclick="cancelarEdicion()" style="display: none;">Cancelar</button>
+            </div>
+        </div>
+
+        <div class="notas-lista" id="notasLista"></div>
+    </div>
+
+    <script>
+        // Cargar notas al iniciar
+        document.addEventListener('DOMContentLoaded', cargarNotas);
+
+        async function cargarNotas() {
+            try {
+                const response = await fetch('/api/notas');
+                const notas = await response.json();
+                mostrarNotas(notas);
+            } catch (error) {
+                console.error('Error al cargar notas:', error);
+            }
+        }
+
+        function mostrarNotas(notas) {
+            const lista = document.getElementById('notasLista');
+            
+            if (notas.length === 0) {
+                lista.innerHTML = '<div class="mensaje-vacio">No hay notas todavía. ¡Crea tu primera nota!</div>';
+                return;
+            }
+
+            lista.innerHTML = notas.map(nota => `
+                <div class="nota-card">
+                    <h3>${escapeHtml(nota.titulo)}</h3>
+                    <p>${escapeHtml(nota.contenido)}</p>
+                    <div class="botones-nota">
+                        <button class="btn-editar" onclick='prepararEdicion(${JSON.stringify(nota)})'>Editar</button>
+                        <button class="btn-eliminar" onclick="eliminarNota(${nota.id})">Eliminar</button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        async function guardarNota() {
+            const notaId = document.getElementById('notaId').value;
+            
+            if (notaId) {
+                // Estamos editando
+                await actualizarNota(notaId);
+            } else {
+                // Estamos agregando
+                await agregarNota();
+            }
+        }
+
+        async function agregarNota() {
+            const titulo = document.getElementById('titulo').value;
+            const contenido = document.getElementById('contenido').value;
+
+            if (!titulo.trim() || !contenido.trim()) {
+                alert('Por favor completa el título y el contenido');
+                return;
+            }
+
+            try {
+                const response = await fetch('/api/notas', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ titulo, contenido })
+                });
+
+                if (response.ok) {
+                    limpiarFormulario();
+                    cargarNotas();
+                } else {
+                    alert('Error al agregar la nota');
+                }
+            } catch (error) {
+                console.error('Error:', error);
+                alert('Error al agregar la nota');
+            }
+        }
+
+        function prepararEdicion(nota) {
+            document.getElementById('notaId').value = nota.id;
+            document.getElementById('titulo').value = nota.titulo;
+            document.getElementById('contenido').value = nota.contenido;
+            document.getElementById('formulario-titulo').textContent = 'Editar Nota';
+            document.getElementById('btnGuardar').textContent = 'Guardar Cambios';
+            document.getElementById('btnCancelar').style.display = 'inline-block';
+            
+            // Scroll hacia el formulario
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        async function actualizarNota(id) {
+            const titulo = document.getElementById('titulo').value;
+            const contenido = document.getElementById('contenido').value;
+
+            if (!titulo.trim() || !contenido.trim()) {
+                alert('Por favor completa el título y el contenido');
+                return;
+            }
+
+            try {
+                const response = await fetch(`/api/notas/${id}`, {
+                    method: 'PUT',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ titulo, contenido })
+                });
+
+                if (response.ok) {
+                    limpiarFormulario();
+                    cargarNotas();
+                } else {
+                    alert('Error al actualizar la nota');
+                }
+            } catch (error) {
+                console.error('Error:', error);
+                alert('Error al actualizar la nota');
+            }
+        }
+
+        function cancelarEdicion() {
+            limpiarFormulario();
+        }
+
+        function limpiarFormulario() {
+            document.getElementById('notaId').value = '';
+            document.getElementById('titulo').value = '';
+            document.getElementById('contenido').value = '';
+            document.getElementById('formulario-titulo').textContent = 'Nueva Nota';
+            document.getElementById('btnGuardar').textContent = 'Agregar Nota';
+            document.getElementById('btnCancelar').style.display = 'none';
+        }
+
+        async function eliminarNota(id) {
+            if (!confirm('¿Estás seguro de eliminar esta nota?')) {
+                return;
+            }
+
+            try {
+                const response = await fetch(`/api/notas/${id}`, {
+                    method: 'DELETE'
+                });
+
+                if (response.ok) {
+                    cargarNotas();
+                } else {
+                    alert('Error al eliminar la nota');
+                }
+            } catch (error) {
+                console.error('Error:', error);
+                alert('Error al eliminar la nota');
+            }
+        }
+    </script>
+</body>
+</html>
